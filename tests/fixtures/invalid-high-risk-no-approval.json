@@ -1,0 +1,251 @@
+{
+  "spec_version": "1.0",
+  "task": {
+    "id": "high-risk-account-migration",
+    "objective": "Migrate account ownership data to a new normalized model without data loss or unauthorized ownership changes.",
+    "constraints": [
+      "Migration must be reversible before cutover.",
+      "Production execution requires a named human approver.",
+      "No direct production credentials are available to subagents."
+    ],
+    "acceptance_criteria": [
+      "Dry-run reports zero unaccounted records.",
+      "Rollback is tested.",
+      "Security review has no critical finding.",
+      "Human approver authorizes cutover."
+    ]
+  },
+  "workload_profile": {
+    "decomposability": 3,
+    "coupling": 3,
+    "uncertainty": 3,
+    "risk": 3,
+    "verifiability": 3,
+    "repetition": 2,
+    "rationale": {
+      "decomposability": "Discovery, migration implementation, verification, and review are distinct.",
+      "coupling": "Schema, migration code, and rollback logic share the same data model.",
+      "uncertainty": "Legacy data anomalies are not fully known.",
+      "risk": "Production ownership data can be corrupted or reassigned.",
+      "verifiability": "Dry-run, reconciliation, rollback, and security checks provide strong evidence.",
+      "repetition": "Multiple account categories exist but this is not a homogeneous batch workflow."
+    }
+  },
+  "topology": {
+    "name": "high-risk-gated",
+    "rationale": [
+      "Unknown legacy anomalies require read-only discovery.",
+      "High coupling requires a single migration writer.",
+      "Data and authorization risk require independent security review and human approval."
+    ],
+    "max_threads": 2,
+    "max_depth": 1,
+    "write_isolation": "single-writer",
+    "merge_owner": "migration-owner",
+    "allow_parallel_write_overlap": false
+  },
+  "agents": [
+    {
+      "id": "data-explorer",
+      "profile": "architecture_explorer",
+      "mission": "Map schema, ownership invariants, anomalies, and rollback constraints.",
+      "sandbox_mode": "read-only",
+      "inputs": [
+        "task brief",
+        "schema",
+        "sample data",
+        "repository"
+      ],
+      "outputs": [
+        "agent-result-v1",
+        "migration evidence map"
+      ],
+      "stop_conditions": [
+        "Required input is missing or acceptance criteria are contradictory."
+      ],
+      "escalation_conditions": [
+        "The task requires permissions or scope outside the assigned contract."
+      ]
+    },
+    {
+      "id": "migration-owner",
+      "profile": "implementation_worker",
+      "mission": "Implement the migration and rollback under single-writer ownership.",
+      "sandbox_mode": "workspace-write",
+      "inputs": [
+        "evidence map",
+        "approved migration design"
+      ],
+      "outputs": [
+        "agent-result-v1",
+        "migration",
+        "rollback",
+        "dry-run result"
+      ],
+      "stop_conditions": [
+        "Required input is missing or acceptance criteria are contradictory."
+      ],
+      "escalation_conditions": [
+        "The task requires permissions or scope outside the assigned contract."
+      ]
+    },
+    {
+      "id": "verification-engineer",
+      "profile": "test_engineer",
+      "mission": "Build reconciliation and rollback validation without changing migration semantics.",
+      "sandbox_mode": "workspace-write",
+      "inputs": [
+        "migration contract",
+        "test fixtures"
+      ],
+      "outputs": [
+        "agent-result-v1",
+        "verification scripts",
+        "results"
+      ],
+      "stop_conditions": [
+        "Required input is missing or acceptance criteria are contradictory."
+      ],
+      "escalation_conditions": [
+        "The task requires permissions or scope outside the assigned contract."
+      ]
+    },
+    {
+      "id": "security-reviewer",
+      "profile": "security_reviewer",
+      "mission": "Review ownership invariants and authorization impact independently.",
+      "sandbox_mode": "read-only",
+      "inputs": [
+        "migration diff",
+        "reconciliation result"
+      ],
+      "outputs": [
+        "agent-result-v1",
+        "security findings"
+      ],
+      "stop_conditions": [
+        "Required input is missing or acceptance criteria are contradictory."
+      ],
+      "escalation_conditions": [
+        "The task requires permissions or scope outside the assigned contract."
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "discover-data",
+      "agent_id": "data-explorer",
+      "depends_on": [],
+      "objective": "Map schema, invariants, legacy anomalies, and rollback requirements.",
+      "read_scope": [
+        "db/**",
+        "migrations/**",
+        "tests/migrations/**"
+      ],
+      "write_scope": [],
+      "acceptance_criteria": [
+        "Ownership invariants and anomaly classes are documented."
+      ],
+      "output_contract": "agent-result-v1",
+      "timeout_seconds": 1800,
+      "max_retries": 0
+    },
+    {
+      "id": "implement-migration",
+      "agent_id": "migration-owner",
+      "depends_on": [
+        "discover-data"
+      ],
+      "objective": "Implement reversible migration and dry-run reporting.",
+      "read_scope": [
+        "db/**",
+        "migrations/**"
+      ],
+      "write_scope": [
+        "migrations/**"
+      ],
+      "acceptance_criteria": [
+        "Migration is idempotent or guarded.",
+        "Rollback is defined.",
+        "Dry-run emits reconciliation counts."
+      ],
+      "output_contract": "agent-result-v1",
+      "timeout_seconds": 3600,
+      "max_retries": 1
+    },
+    {
+      "id": "build-verification",
+      "agent_id": "verification-engineer",
+      "depends_on": [
+        "implement-migration"
+      ],
+      "objective": "Add reconciliation and rollback tests.",
+      "read_scope": [
+        "migrations/**",
+        "tests/migrations/**"
+      ],
+      "write_scope": [
+        "tests/migrations/**"
+      ],
+      "acceptance_criteria": [
+        "Reconciliation detects missing, duplicate, or reassigned ownership.",
+        "Rollback test passes."
+      ],
+      "output_contract": "agent-result-v1",
+      "timeout_seconds": 2400,
+      "max_retries": 1
+    }
+  ],
+  "gates": [
+    {
+      "id": "migration-tests",
+      "type": "command",
+      "after_tasks": [
+        "build-verification"
+      ],
+      "command": "make test-migrations",
+      "required": true
+    },
+    {
+      "id": "security-review",
+      "type": "independent-review",
+      "after_tasks": [
+        "build-verification"
+      ],
+      "reviewer_agent_id": "security-reviewer",
+      "criteria": [
+        "ownership integrity",
+        "authorization impact",
+        "rollback safety"
+      ],
+      "required": true
+    }
+  ],
+  "failure_policy": {
+    "retryable_errors": [
+      "transient tool failure",
+      "agent process interruption"
+    ],
+    "non_retryable_errors": [
+      "ambiguous acceptance criteria",
+      "permission violation",
+      "deterministic validation failure",
+      "write ownership conflict"
+    ],
+    "max_total_retries": 2,
+    "on_conflict": "serialize",
+    "on_ambiguous_acceptance": "escalate",
+    "preserve_workspace_on_failure": true
+  },
+  "budget": {
+    "max_agents": 4,
+    "token_class": "high",
+    "latency_class": "high"
+  },
+  "deliverables": [
+    "migration and rollback",
+    "reconciliation tests",
+    "security review",
+    "human cutover decision record"
+  ]
+}

@@ -1,0 +1,434 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.example/codex-agent-team/team-spec.schema.json",
+  "title": "Codex Agent Team Specification v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "task",
+    "workload_profile",
+    "topology",
+    "agents",
+    "tasks",
+    "gates",
+    "failure_policy",
+    "budget",
+    "deliverables"
+  ],
+  "properties": {
+    "spec_version": {
+      "const": "1.0"
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "objective",
+        "constraints",
+        "acceptance_criteria"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 1
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "acceptance_criteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "workload_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decomposability",
+        "coupling",
+        "uncertainty",
+        "risk",
+        "verifiability",
+        "repetition",
+        "rationale"
+      ],
+      "properties": {
+        "decomposability": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "coupling": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "uncertainty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "risk": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "verifiability": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "repetition": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "rationale": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "topology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "rationale",
+        "max_threads",
+        "max_depth",
+        "write_isolation",
+        "merge_owner",
+        "allow_parallel_write_overlap"
+      ],
+      "properties": {
+        "name": {
+          "enum": [
+            "single-agent",
+            "plan-execute-review",
+            "explore-plan-execute",
+            "parallel-specialists",
+            "generate-review-revise",
+            "high-risk-gated",
+            "batch-workers"
+          ]
+        },
+        "rationale": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "max_threads": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "max_depth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "write_isolation": {
+          "enum": [
+            "single-writer",
+            "path-ownership",
+            "worktree-per-worker"
+          ]
+        },
+        "merge_owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "allow_parallel_write_overlap": {
+          "type": "boolean"
+        }
+      }
+    },
+    "agents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "profile",
+          "mission",
+          "sandbox_mode",
+          "inputs",
+          "outputs",
+          "stop_conditions",
+          "escalation_conditions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "profile": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mission": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sandbox_mode": {
+            "enum": [
+              "read-only",
+              "workspace-write"
+            ]
+          },
+          "inputs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "stop_conditions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "escalation_conditions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "agent_id",
+          "depends_on",
+          "objective",
+          "read_scope",
+          "write_scope",
+          "acceptance_criteria",
+          "output_contract",
+          "timeout_seconds",
+          "max_retries"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "agent_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "objective": {
+            "type": "string",
+            "minLength": 1
+          },
+          "read_scope": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "write_scope": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "acceptance_criteria": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "output_contract": {
+            "type": "string",
+            "minLength": 1
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "max_retries": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          }
+        }
+      }
+    },
+    "gates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "after_tasks",
+          "required"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "enum": [
+              "command",
+              "schema-validation",
+              "independent-review",
+              "human-approval"
+            ]
+          },
+          "after_tasks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "command": {
+            "type": "string"
+          },
+          "reviewer_agent_id": {
+            "type": "string"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "failure_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "retryable_errors",
+        "non_retryable_errors",
+        "max_total_retries",
+        "on_conflict",
+        "on_ambiguous_acceptance",
+        "preserve_workspace_on_failure"
+      ],
+      "properties": {
+        "retryable_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "non_retryable_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "max_total_retries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "on_conflict": {
+          "enum": [
+            "serialize",
+            "replan",
+            "escalate"
+          ]
+        },
+        "on_ambiguous_acceptance": {
+          "enum": [
+            "escalate",
+            "human-gate"
+          ]
+        },
+        "preserve_workspace_on_failure": {
+          "type": "boolean"
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_agents",
+        "token_class",
+        "latency_class"
+      ],
+      "properties": {
+        "max_agents": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "token_class": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "latency_class": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      }
+    },
+    "deliverables": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

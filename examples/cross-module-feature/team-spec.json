@@ -1,0 +1,292 @@
+{
+  "spec_version": "1.0",
+  "task": {
+    "id": "cross-module-rbac",
+    "objective": "Add organization-level RBAC across API and web UI while preserving existing member behavior.",
+    "constraints": [
+      "Backend and frontend public contracts must remain compatible.",
+      "No unrelated authorization refactor."
+    ],
+    "acceptance_criteria": [
+      "API enforces organization roles.",
+      "UI reflects permitted actions.",
+      "Existing member flows remain passing."
+    ]
+  },
+  "workload_profile": {
+    "decomposability": 3,
+    "coupling": 1,
+    "uncertainty": 2,
+    "risk": 2,
+    "verifiability": 3,
+    "repetition": 1,
+    "rationale": {
+      "decomposability": "API, UI, integration, and review are separable.",
+      "coupling": "The API contract is the primary stable interface.",
+      "uncertainty": "Existing authorization patterns require focused discovery.",
+      "risk": "Authorization changes can create privilege regressions.",
+      "verifiability": "Unit, integration, and UI tests are available.",
+      "repetition": "Only a small number of role cases are involved."
+    }
+  },
+  "topology": {
+    "name": "parallel-specialists",
+    "rationale": [
+      "Backend and frontend ownership are disjoint after contract discovery.",
+      "Independent review is required for authorization risk."
+    ],
+    "max_threads": 4,
+    "max_depth": 1,
+    "write_isolation": "path-ownership",
+    "merge_owner": "integrator",
+    "allow_parallel_write_overlap": false
+  },
+  "agents": [
+    {
+      "id": "explorer",
+      "profile": "architecture_explorer",
+      "mission": "Map existing RBAC paths, contracts, and tests.",
+      "sandbox_mode": "read-only",
+      "inputs": [
+        "task brief",
+        "repository"
+      ],
+      "outputs": [
+        "agent-result-v1",
+        "architecture map"
+      ],
+      "stop_conditions": [
+        "Required input is missing or acceptance criteria are contradictory."
+      ],
+      "escalation_conditions": [
+        "The task requires permissions or scope outside the assigned contract."
+      ]
+    },
+    {
+      "id": "api-worker",
+      "profile": "implementation_worker",
+      "mission": "Implement bounded API authorization changes.",
+      "sandbox_mode": "workspace-write",
+      "inputs": [
+        "architecture map",
+        "API contract"
+      ],
+      "outputs": [
+        "agent-result-v1",
+        "API changes",
+        "targeted tests"
+      ],
+      "stop_conditions": [
+        "Required input is missing or acceptance criteria are contradictory."
+      ],
+      "escalation_conditions": [
+        "The task requires permissions or scope outside the assigned contract."
+      ]
+    },
+    {
+      "id": "ui-worker",
+      "profile": "implementation_worker",
+      "mission": "Implement bounded UI permission behavior.",
+      "sandbox_mode": "workspace-write",
+      "inputs": [
+        "architecture map",
+        "API contract"
+      ],
+      "outputs": [
+        "agent-result-v1",
+        "UI changes",
+        "targeted tests"
+      ],
+      "stop_conditions": [
+        "Required input is missing or acceptance criteria are contradictory."
+      ],
+      "escalation_conditions": [
+        "The task requires permissions or scope outside the assigned contract."
+      ]
+    },
+    {
+      "id": "integrator",
+      "profile": "integration_owner",
+      "mission": "Integrate API and UI changes and run cross-module validation.",
+      "sandbox_mode": "workspace-write",
+      "inputs": [
+        "API result",
+        "UI result"
+      ],
+      "outputs": [
+        "agent-result-v1",
+        "integrated change",
+        "full test result"
+      ],
+      "stop_conditions": [
+        "Required input is missing or acceptance criteria are contradictory."
+      ],
+      "escalation_conditions": [
+        "The task requires permissions or scope outside the assigned contract."
+      ]
+    },
+    {
+      "id": "reviewer",
+      "profile": "independent_reviewer",
+      "mission": "Review authorization correctness, regression risk, and test coverage.",
+      "sandbox_mode": "read-only",
+      "inputs": [
+        "integrated change",
+        "task acceptance criteria"
+      ],
+      "outputs": [
+        "agent-result-v1",
+        "prioritized findings"
+      ],
+      "stop_conditions": [
+        "Required input is missing or acceptance criteria are contradictory."
+      ],
+      "escalation_conditions": [
+        "The task requires permissions or scope outside the assigned contract."
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "discover-rbac",
+      "agent_id": "explorer",
+      "depends_on": [],
+      "objective": "Map authorization flow, API contract, UI permission mapping, and tests.",
+      "read_scope": [
+        "api/**",
+        "web/**",
+        "tests/**"
+      ],
+      "write_scope": [],
+      "acceptance_criteria": [
+        "Affected paths and stable interfaces are identified."
+      ],
+      "output_contract": "agent-result-v1",
+      "timeout_seconds": 900,
+      "max_retries": 0
+    },
+    {
+      "id": "implement-api",
+      "agent_id": "api-worker",
+      "depends_on": [
+        "discover-rbac"
+      ],
+      "objective": "Implement organization role enforcement in the API.",
+      "read_scope": [
+        "api/**",
+        "tests/api/**"
+      ],
+      "write_scope": [
+        "api/**",
+        "tests/api/**"
+      ],
+      "acceptance_criteria": [
+        "Unauthorized actions are denied.",
+        "Authorized actions remain allowed.",
+        "API tests pass."
+      ],
+      "output_contract": "agent-result-v1",
+      "timeout_seconds": 1800,
+      "max_retries": 1
+    },
+    {
+      "id": "implement-ui",
+      "agent_id": "ui-worker",
+      "depends_on": [
+        "discover-rbac"
+      ],
+      "objective": "Reflect organization role permissions in the UI.",
+      "read_scope": [
+        "web/**",
+        "tests/web/**"
+      ],
+      "write_scope": [
+        "web/**",
+        "tests/web/**"
+      ],
+      "acceptance_criteria": [
+        "Unavailable actions are hidden or disabled consistently.",
+        "UI tests pass."
+      ],
+      "output_contract": "agent-result-v1",
+      "timeout_seconds": 1800,
+      "max_retries": 1
+    },
+    {
+      "id": "integrate",
+      "agent_id": "integrator",
+      "depends_on": [
+        "implement-api",
+        "implement-ui"
+      ],
+      "objective": "Integrate both implementations and validate the end-to-end contract.",
+      "read_scope": [
+        "api/**",
+        "web/**",
+        "tests/**"
+      ],
+      "write_scope": [
+        "integration/**"
+      ],
+      "acceptance_criteria": [
+        "API and UI contract agree.",
+        "Cross-module tests pass."
+      ],
+      "output_contract": "agent-result-v1",
+      "timeout_seconds": 1800,
+      "max_retries": 1
+    }
+  ],
+  "gates": [
+    {
+      "id": "cross-module-tests",
+      "type": "command",
+      "after_tasks": [
+        "integrate"
+      ],
+      "command": "make test-rbac",
+      "required": true
+    },
+    {
+      "id": "independent-review",
+      "type": "independent-review",
+      "after_tasks": [
+        "integrate"
+      ],
+      "reviewer_agent_id": "reviewer",
+      "criteria": [
+        "authorization correctness",
+        "regression risk",
+        "test sufficiency"
+      ],
+      "required": true
+    }
+  ],
+  "failure_policy": {
+    "retryable_errors": [
+      "transient tool failure",
+      "agent process interruption"
+    ],
+    "non_retryable_errors": [
+      "ambiguous acceptance criteria",
+      "permission violation",
+      "deterministic validation failure",
+      "write ownership conflict"
+    ],
+    "max_total_retries": 2,
+    "on_conflict": "serialize",
+    "on_ambiguous_acceptance": "escalate",
+    "preserve_workspace_on_failure": true
+  },
+  "budget": {
+    "max_agents": 5,
+    "token_class": "medium",
+    "latency_class": "medium"
+  },
+  "deliverables": [
+    "API RBAC implementation",
+    "UI permission implementation",
+    "tests",
+    "independent review report"
+  ]
+}

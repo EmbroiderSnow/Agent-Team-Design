@@ -1,0 +1,17 @@
+{
+  "id": "replace-with-task-id",
+  "objective": "State the user-visible outcome.",
+  "constraints": [
+    "List repository, compatibility, security, time, or scope constraints."
+  ],
+  "acceptance_criteria": [
+    "Define at least one objective acceptance criterion."
+  ],
+  "repository_scope": [
+    "path/or/subsystem"
+  ],
+  "prohibited_actions": [
+    "Do not change unrelated behavior."
+  ],
+  "known_validation_commands": []
+}

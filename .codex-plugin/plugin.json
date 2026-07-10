@@ -1,0 +1,16 @@
+{
+  "name": "codex-agent-team-workflow",
+  "version": "1.0.0",
+  "description": "Design, validate, execute, audit, and improve bounded multi-agent workflows in Codex.",
+  "license": "MIT",
+  "keywords": ["codex", "subagents", "agent-team", "workflow", "evaluation"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Codex Agent Team Workflow",
+    "defaultPrompt": [
+      "Use Agent Team Designer to design the smallest reliable agent team for this task.",
+      "Use Agent Team Runner to execute the validated team specification.",
+      "Use Workflow Auditor to review an existing agent-team plan or run report."
+    ]
+  }
+}

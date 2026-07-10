@@ -1,0 +1,125 @@
+{
+  "spec_version": "1.0",
+  "task": {
+    "id": "small-config-flag",
+    "objective": "Add a bounded configuration flag and its targeted test.",
+    "constraints": [
+      "Do not change unrelated configuration behavior."
+    ],
+    "acceptance_criteria": [
+      "The new flag is parsed correctly and the targeted test passes."
+    ]
+  },
+  "workload_profile": {
+    "decomposability": 1,
+    "coupling": 1,
+    "uncertainty": 1,
+    "risk": 1,
+    "verifiability": 3,
+    "repetition": 0,
+    "rationale": {
+      "decomposability": "One implementation path and one targeted test.",
+      "coupling": "The change is local to configuration parsing.",
+      "uncertainty": "The expected parser pattern already exists.",
+      "risk": "The change is reversible and covered by tests.",
+      "verifiability": "A targeted unit test provides an objective oracle.",
+      "repetition": "This is a unique change."
+    }
+  },
+  "topology": {
+    "name": "single-agent",
+    "rationale": [
+      "Coordination would cost more than the bounded implementation."
+    ],
+    "max_threads": 1,
+    "max_depth": 1,
+    "write_isolation": "single-writer",
+    "merge_owner": "config-worker",
+    "allow_parallel_write_overlap": false
+  },
+  "agents": [
+    {
+      "id": "config-worker",
+      "profile": "implementation_worker",
+      "mission": "Implement the configuration flag and its targeted test.",
+      "sandbox_mode": "workspace-write",
+      "inputs": [
+        "task brief",
+        "repository instructions"
+      ],
+      "outputs": [
+        "agent-result-v1",
+        "implementation diff",
+        "test result"
+      ],
+      "stop_conditions": [
+        "Required input is missing or acceptance criteria are contradictory."
+      ],
+      "escalation_conditions": [
+        "The task requires permissions or scope outside the assigned contract."
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "implement-config-flag",
+      "agent_id": "config-worker",
+      "depends_on": [
+        "implement-config-flag"
+      ],
+      "objective": "Implement the flag and one targeted test.",
+      "read_scope": [
+        "src/config/**",
+        "tests/config/**"
+      ],
+      "write_scope": [
+        "src/config/**",
+        "tests/config/**"
+      ],
+      "acceptance_criteria": [
+        "Parser accepts the flag.",
+        "Targeted test passes."
+      ],
+      "output_contract": "agent-result-v1",
+      "timeout_seconds": 900,
+      "max_retries": 1
+    }
+  ],
+  "gates": [
+    {
+      "id": "targeted-test",
+      "type": "command",
+      "after_tasks": [
+        "implement-config-flag"
+      ],
+      "command": "python -m pytest tests/config -q",
+      "required": true
+    }
+  ],
+  "failure_policy": {
+    "retryable_errors": [
+      "transient tool failure",
+      "agent process interruption"
+    ],
+    "non_retryable_errors": [
+      "ambiguous acceptance criteria",
+      "permission violation",
+      "deterministic validation failure",
+      "write ownership conflict"
+    ],
+    "max_total_retries": 2,
+    "on_conflict": "serialize",
+    "on_ambiguous_acceptance": "escalate",
+    "preserve_workspace_on_failure": true
+  },
+  "budget": {
+    "max_agents": 1,
+    "token_class": "low",
+    "latency_class": "low"
+  },
+  "deliverables": [
+    "configuration implementation",
+    "targeted test",
+    "validation result"
+  ]
+}
